@@ -1,5 +1,5 @@
 services:
-  postgres:
+  postgres: &postgres
     image: 'postgres:18'
     environment:
       - 'POSTGRES_DB=mydatabase'
@@ -14,3 +14,9 @@ services:
       interval: 1s
       timeout: 3s
       retries: 30
+  postgres-shard-1:
+    <<: *postgres
+    ports:
+      - '127.0.0.1:5433:5432'
+    labels:
+      org.springframework.boot.ignore: 'true'
