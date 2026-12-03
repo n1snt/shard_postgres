@@ -1,10 +1,8 @@
 # PostgreSQL sharding demo
 
-## v1: Application-level sharding
+## Sharding with Citus
 
-The `v1` Git tag marks the application-level sharding demo. To revisit it, run `git switch --detach v1`.
-
-The application routes each user to one of two PostgreSQL instances using `id % 2`: even IDs go to shard 0 (`localhost:5432`), and odd IDs go to shard 1 (`localhost:5433`). Flyway applies the same migrations to both databases at startup. Both databases reset when their containers stop.
+Spring connects to the Citus coordinator on `localhost:5432`. On startup, Flyway creates the `users` table and distributes it by `id`. Citus hashes the ID and routes queries to shards on two workers.
 
 ```sh
 docker compose up -d --wait
@@ -20,9 +18,19 @@ curl -i http://localhost:8080/users/2
 curl -i http://localhost:8080/users/3
 ```
 
-To see where each row landed:
+To see which workers hold the shards for IDs 2 and 3:
 
 ```sh
-docker compose exec postgres psql -U myuser -d mydatabase -c 'SELECT * FROM users;'
-docker compose exec postgres-shard-1 psql -U myuser -d mydatabase -c 'SELECT * FROM users;'
+docker compose exec citus-coordinator psql -U myuser -d mydatabase -c "
+SELECT sample.id, shards.shardid, shards.nodename
+FROM (VALUES (2::bigint), (3::bigint)) AS sample(id)
+JOIN citus_shards AS shards
+  ON shards.shardid = get_shard_id_for_distribution_column('users', sample.id)
+ORDER BY sample.id;"
 ```
+
+All nodes use temporary storage. Use `docker compose down` to stop and reset the entire cluster. The Citus image is amd64, so Docker uses emulation on ARM.
+
+## v1: Application-level sharding
+
+The `v1` Git tag marks the original demo, where the application routed even and odd user IDs to separate PostgreSQL instances. To revisit it, run `git switch --detach v1`.

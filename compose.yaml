@@ -1,12 +1,12 @@
 services:
-  postgres: &postgres
-    image: 'postgres:18'
+  citus-worker-1: &citus
+    image: 'citusdata/citus:14.2.0'
+    platform: linux/amd64
     environment:
-      - 'POSTGRES_DB=mydatabase'
-      - 'POSTGRES_PASSWORD=secret'
-      - 'POSTGRES_USER=myuser'
-    ports:
-      - '127.0.0.1:5432:5432'
+      POSTGRES_DB: mydatabase
+      POSTGRES_USER: myuser
+      POSTGRES_PASSWORD: secret
+      PGPASSWORD: secret
     tmpfs:
       - /var/lib/postgresql
     healthcheck:
@@ -14,9 +14,16 @@ services:
       interval: 1s
       timeout: 3s
       retries: 30
-  postgres-shard-1:
-    <<: *postgres
+  citus-worker-2:
+    <<: *citus
+  citus-coordinator:
+    <<: *citus
     ports:
-      - '127.0.0.1:5433:5432'
-    labels:
-      org.springframework.boot.ignore: 'true'
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - ./docker/register-citus-workers.sql:/docker-entrypoint-initdb.d/002-register-workers.sql:ro
+    depends_on:
+      citus-worker-1:
+        condition: service_healthy
+      citus-worker-2:
+        condition: service_healthy
