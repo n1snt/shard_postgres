@@ -1,5 +1,9 @@
 # PostgreSQL sharding demo
 
+## v1: Application-level sharding
+
+The `v1` Git tag marks the application-level sharding demo. To revisit it, run `git switch --detach v1`.
+
 The application routes each user to one of two PostgreSQL instances using `id % 2`: even IDs go to shard 0 (`localhost:5432`), and odd IDs go to shard 1 (`localhost:5433`). Flyway applies the same migrations to both databases at startup. Both databases reset when their containers stop.
 
 ```sh
